@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Gehebelte ETFs &amp; Volatility Drag</title>
+  <style>
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --gold:#C7A359; --gold-light:#f5edda; --blue:#6995B7; --blue-light:#dce8f2;
+      --navy:#293C4B; --navy-mid:#3d5568; --text:#1a1a1a; --text-muted:#5a6a75;
+      --bg:#eef2f5; --surface:#fff; --border:rgba(41,60,75,0.12); --radius:14px; --red:#c0392b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --text:#eef2f5; --text-muted:#8fa4b4; --bg:#151d24; --surface:#1e2b35;
+        --border:rgba(105,149,183,0.18); --gold-light:#2e2210; --blue-light:#1a2c3a; --navy-mid:#8fa4b4; --red:#e0685c; }
+    }
+    html { font-size:16px; -webkit-text-size-adjust:100%; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; min-height:100vh; padding-bottom:3rem; }
+    header { background:var(--navy); padding:1.4rem 1.25rem 1.1rem; text-align:center; }
+    header h1 { font-size:18px; font-weight:700; color:#fff; letter-spacing:-0.3px; }
+    header p { font-size:13px; color:rgba(255,255,255,0.5); margin-top:4px; }
+    .page { max-width:540px; margin:0 auto; padding:1.25rem; }
+    .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:1.2rem; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 12px 12px; }
+    .card-label { font-size:10px; color:var(--text-muted); margin-bottom:5px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; }
+    .card-value { font-size:15px; font-weight:700; letter-spacing:-0.4px; line-height:1.1; }
+    .card-value.blue { color:var(--blue); } .card-value.gold { color:var(--gold); } .card-value.red { color:var(--red); }
+    .insight { background:var(--blue-light); border-left:3px solid var(--blue); border-radius:0 var(--radius) var(--radius) 0; padding:13px 15px; font-size:13.5px; line-height:1.65; color:var(--text-muted); margin-bottom:1.2rem; }
+    .insight strong { color:var(--text); font-weight:600; }
+    .chart-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 14px 12px; margin-bottom:1.2rem; }
+    .chart-title { font-size:11px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:10px; }
+    .legend { display:flex; gap:16px; margin-top:10px; font-size:12px; color:var(--text-muted); flex-wrap:wrap; }
+    .li { display:flex; align-items:center; gap:6px; } .ld { width:18px; height:3px; border-radius:2px; }
+    .controls { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px 16px; display:flex; flex-direction:column; gap:22px; }
+    .ctrl-header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+    .ctrl-label { font-size:14px; color:var(--text-muted); }
+    .ctrl-value { font-size:15px; font-weight:700; color:var(--navy); }
+    @media (prefers-color-scheme: dark) { .ctrl-value { color:var(--blue); } }
+    .range-labels { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:4px; }
+    input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:5px; border-radius:3px; background:var(--border); outline:none; cursor:pointer; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:var(--navy); cursor:pointer; box-shadow:0 2px 8px rgba(41,60,75,0.3); }
+    input[type=range]::-moz-range-thumb { width:26px; height:26px; border-radius:50%; background:var(--navy); cursor:pointer; border:none; box-shadow:0 2px 8px rgba(41,60,75,0.3); }
+    footer { text-align:center; font-size:11.5px; color:var(--text-muted); margin-top:2rem; padding:0 1.25rem; line-height:1.7; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Gehebelte ETFs &amp; Volatility Drag</h1>
+  <p>Warum 2× Hebel ≠ 2× Rendite ist</p>
+</header>
+
+<div class="page">
+
+  <div class="cards">
+    <div class="card"><div class="card-label">Markt (1×)</div><div class="card-value blue" id="cMkt">—</div></div>
+    <div class="card"><div class="card-label">Mit Hebel</div><div class="card-value gold" id="cLev">—</div></div>
+    <div class="card"><div class="card-label">Verlust durch Drag</div><div class="card-value red" id="cDrag">—</div></div>
+  </div>
+
+  <div class="insight" id="insight"></div>
+
+  <div class="chart-wrap">
+    <div class="chart-title">100 € im schwankenden Seitwärtsmarkt</div>
+    <svg id="diagram" width="100%" viewBox="0 0 460 300" style="display:block;"></svg>
+    <div class="legend">
+      <div class="li"><div class="ld" style="background:#6995B7"></div><span>Markt ohne Hebel (1×)</span></div>
+      <div class="li"><div class="ld" style="background:#C7A359"></div><span>Gehebelt</span></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="ctrl-header"><span class="ctrl-label">Hebel</span><span class="ctrl-value" id="vL">2,0 ×</span></div>
+      <input type="range" id="sL" min="1" max="3" step="0.5" value="2" oninput="update()">
+      <div class="range-labels"><span>1×</span><span>3×</span></div>
+    </div>
+    <div>
+      <div class="ctrl-header"><span class="ctrl-label">Schwankung pro Schritt</span><span class="ctrl-value" id="vS">10 %</span></div>
+      <input type="range" id="sS" min="2" max="20" step="1" value="10" oninput="update()">
+      <div class="range-labels"><span>ruhig</span><span>volatil →</span></div>
+    </div>
+    <div>
+      <div class="ctrl-header"><span class="ctrl-label">Finanzierungskosten p.a.</span><span class="ctrl-value" id="vF">2 %</span></div>
+      <input type="range" id="sF" min="0" max="8" step="0.5" value="2" oninput="update()">
+      <div class="range-labels"><span>0 %</span><span>8 %</span></div>
+    </div>
+  </div>
+
+  <footer>
+    Vereinfachtes Modell: Der Markt schwankt auf und ab und endet bei ~100 €.<br>
+    Veranschaulichung des Volatility Drag und der Finanzierungskosten — keine Anlageberatung.
+  </footer>
+</div>
+
+<script>
+  const NS='http://www.w3.org/2000/svg';
+  const PAD={l:46,r:22,t:20,b:40}, VW=460, VH=300;
+  const PW=VW-PAD.l-PAD.r, PH=VH-PAD.t-PAD.b;
+  const N=8; // Anzahl Schwankungszyklen (~1 Jahr)
+  const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;};
+  const eur=v=>Math.round(v)+' €';
+
+  function series(L,s,fin){
+    const u=s/(1-s);                       // Aufwärtsschritt, der 1× exakt zurück auf 100 bringt
+    const finPer = L>1 ? 1-(fin/100*(L-1))/N : 1;
+    let mkt=100, lev=100;
+    const m=[100], l=[100];
+    for(let c=0;c<N;c++){
+      mkt*=(1-s);            lev*=Math.max(0,1-L*s);
+      m.push(mkt);          l.push(lev);
+      mkt*=(1+u);           lev*=(1+L*u);
+      lev*=finPer;
+      m.push(mkt);          l.push(lev);
+    }
+    return {m,l};
+  }
+
+  function update(){
+    const L=+document.getElementById('sL').value;
+    const s=+document.getElementById('sS').value/100;
+    const fin=+document.getElementById('sF').value;
+    document.getElementById('vL').textContent=L.toFixed(1).replace('.',',')+' ×';
+    document.getElementById('vS').textContent=Math.round(s*100)+' %';
+    document.getElementById('vF').textContent=fin.toFixed(fin%1?1:0).replace('.',',')+' %';
+
+    const {m,l}=series(L,s,fin);
+    const mktEnd=m[m.length-1], levEnd=l[l.length-1];
+    const drag=mktEnd-levEnd;
+
+    document.getElementById('cMkt').textContent=eur(mktEnd);
+    document.getElementById('cLev').textContent=eur(levEnd);
+    document.getElementById('cDrag').textContent=(drag>=0?'− ':'+ ')+eur(Math.abs(drag));
+
+    if(L===1){
+      document.getElementById('insight').innerHTML=`Ohne Hebel (1×) folgt dein Geld genau dem Markt und endet bei <strong>${eur(levEnd)}</strong>. Schieb den Hebel hoch und beobachte, was passiert.`;
+    } else {
+      document.getElementById('insight').innerHTML=
+        `Der Markt schwankt nur hin und her und landet wieder bei <strong>${eur(mktEnd)}</strong> — also ±0. `+
+        `Der ${L.toFixed(1).replace('.',',')}×-Hebel steht trotzdem bei <strong>${eur(levEnd)}</strong>: ein Verlust von <strong>${eur(drag)}</strong>, `+
+        `obwohl der Markt seitwärts lief. Das ist der <strong>Volatility Drag</strong> (plus Finanzierungskosten).`;
+    }
+    draw(m,l);
+  }
+
+  function draw(m,l){
+    const svg=document.getElementById('diagram');
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
+    const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+    const axCol=dark?'#aec5d4':'#293C4B', gridC=dark?'rgba(255,255,255,0.07)':'rgba(41,60,75,0.08)', tickC=dark?'#7a9eb4':'#5a6a75';
+
+    const all=m.concat(l);
+    let yMin=Math.min(...all), yMax=Math.max(...all);
+    yMin=Math.min(yMin,100); yMax=Math.max(yMax,100);
+    const padR=(yMax-yMin)*0.12||10; yMin-=padR; yMax+=padR;
+    const n=m.length-1;
+    const sx=i=>PAD.l+(i/n)*PW;
+    const sy=v=>PAD.t+PH-((v-yMin)/(yMax-yMin))*PH;
+
+    // gridlines at "nice" levels
+    const step=(yMax-yMin)/4;
+    for(let k=0;k<=4;k++){const val=yMin+step*k, y=sy(val);
+      svg.appendChild(el('line',{x1:PAD.l,y1:y,x2:PAD.l+PW,y2:y,stroke:gridC,'stroke-width':1}));
+      svg.appendChild(el('text',{x:PAD.l-8,y:y+4,'font-size':11,fill:tickC,'text-anchor':'end'},Math.round(val)));
+    }
+    // 100 reference
+    if(100>=yMin&&100<=yMax){
+      svg.appendChild(el('line',{x1:PAD.l,y1:sy(100),x2:PAD.l+PW,y2:sy(100),stroke:tickC,'stroke-width':1,'stroke-dasharray':'5,4',opacity:0.6}));
+    }
+    // axes
+    svg.appendChild(el('line',{x1:PAD.l,y1:PAD.t-4,x2:PAD.l,y2:PAD.t+PH,stroke:axCol,'stroke-width':1.6}));
+    svg.appendChild(el('line',{x1:PAD.l,y1:PAD.t+PH,x2:PAD.l+PW+4,y2:PAD.t+PH,stroke:axCol,'stroke-width':1.6}));
+    svg.appendChild(el('text',{x:PAD.l+PW,y:PAD.t+PH+30,'font-size':11,fill:tickC,'text-anchor':'end'},'Zeit →'));
+
+    const line=(arr,col,w)=>svg.appendChild(el('polyline',{points:arr.map((v,i)=>sx(i)+','+sy(v)).join(' '),fill:'none',stroke:col,'stroke-width':w,'stroke-linejoin':'round'}));
+    line(m,'#6995B7',2.4);
+    line(l,'#C7A359',3);
+    // end dots
+    svg.appendChild(el('circle',{cx:sx(n),cy:sy(m[n]),r:5,fill:'#6995B7'}));
+    svg.appendChild(el('circle',{cx:sx(n),cy:sy(l[n]),r:5,fill:'#C7A359'}));
+  }
+
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update);
+  update();
+</script>
+</body>
+</html>

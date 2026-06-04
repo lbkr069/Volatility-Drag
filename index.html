@@ -7,7 +7,7 @@
   <style>
     *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
     :root {
-      --gold:#C7A359; --gold-light:#f5edda; --blue:#6995B7; --blue-light:#dce8f2;
+      --gold:#C7A359; --gold-light:#f5edda; --blue:#283B4B; --blue-light:#dce8f2;
       --navy:#293C4B; --navy-mid:#3d5568; --text:#1a1a1a; --text-muted:#5a6a75;
       --bg:#eef2f5; --surface:#fff; --border:rgba(41,60,75,0.12); --radius:14px; --red:#c0392b;
     }
@@ -65,7 +65,7 @@
     <div class="chart-title">100 € im schwankenden Seitwärtsmarkt</div>
     <svg id="diagram" width="100%" viewBox="0 0 460 300" style="display:block;"></svg>
     <div class="legend">
-      <div class="li"><div class="ld" style="background:#6995B7"></div><span>Markt ohne Hebel (1×)</span></div>
+      <div class="li"><div class="ld" style="background:#283B4B"></div><span>Markt ohne Hebel (1×)</span></div>
       <div class="li"><div class="ld" style="background:#C7A359"></div><span>Gehebelt</span></div>
     </div>
   </div>
@@ -174,10 +174,10 @@
     svg.appendChild(el('text',{x:PAD.l+PW,y:PAD.t+PH+30,'font-size':11,fill:tickC,'text-anchor':'end'},'Zeit →'));
 
     const line=(arr,col,w)=>svg.appendChild(el('polyline',{points:arr.map((v,i)=>sx(i)+','+sy(v)).join(' '),fill:'none',stroke:col,'stroke-width':w,'stroke-linejoin':'round'}));
-    line(m,'#6995B7',2.4);
+    line(m,'#283B4B',2.4);
     line(l,'#C7A359',3);
     // end dots
-    svg.appendChild(el('circle',{cx:sx(n),cy:sy(m[n]),r:5,fill:'#6995B7'}));
+    svg.appendChild(el('circle',{cx:sx(n),cy:sy(m[n]),r:5,fill:'#283B4B'}));
     svg.appendChild(el('circle',{cx:sx(n),cy:sy(l[n]),r:5,fill:'#C7A359'}));
   }
 
